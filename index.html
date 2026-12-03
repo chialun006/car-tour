@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>選一台車去看風景</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 輕快的旅遊導覽，像坐在車後方看出去
+   IDEA: 跟車鏡頭——由近而遠的道路，兩旁是會動的風景
+   PICTURE: 四幅全螢幕原創插畫，每幅四個可點的導覽標籤
+   COLOUR and TYPE: 風景本身的顏色鋪滿畫面；Noto Sans TC 粗體標題
+   LAYOUT: 一屏到底不捲動；車名浮在左上，左右按鈕在兩側，導覽卡浮在畫面上 */
+:root{color-scheme:light dark;--panel:light-dark(rgba(255,255,255,.86),rgba(20,22,28,.84));--ink:light-dark(#1b1d22,#eef0f3);--soft:light-dark(#4c515b,#b5bbc6);--ac:#4f8f2f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;background:#9ccf63}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:pan-y}
+.scene{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s;pointer-events:none}
+.scene.on{opacity:1}
+.panel{background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#head{position:absolute;top:max(14px,env(safe-area-inset-top));left:14px;max-width:min(380px,calc(100% - 28px));padding:14px 18px;border-radius:18px}
+#no{font-size:13px;font-weight:700;color:var(--ac)}
+#head h1{margin:0;font-size:clamp(26px,4vw,38px);line-height:1.1;font-weight:900}
+#tag{margin:4px 0 2px;font-weight:700;color:var(--ac)}
+#desc{margin:0;color:var(--soft);font-size:15px}
+.arw{position:absolute;top:50%;translate:0 -50%;width:56px;height:56px;border-radius:50%;border:0;color:var(--ink);font-size:30px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:scale .15s}
+.arw:hover{scale:1.08}
+#prev{left:12px}#next{right:12px}
+button:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+.lbl{position:absolute;translate:-50% -100%;padding:6px 14px;min-height:36px;border-radius:18px;border:0;background:#fff;color:#1b1d22;font:700 14px "Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.25);white-space:nowrap;animation:pop .5s backwards}
+.lbl::after{content:"";position:absolute;left:50%;bottom:-6px;translate:-50% 0;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
+.lbl.act{background:var(--ac);color:#fff}.lbl.act::after{border-top-color:var(--ac)}
+.lbl::before{content:"";position:absolute;inset:-4px;border-radius:22px;border:2px solid #fff;opacity:0;animation:ring 2.4s infinite}
+@keyframes pop{from{opacity:0;translate:-50% -70%}}
+@keyframes ring{0%{opacity:.8;scale:1}100%{opacity:0;scale:1.25}}
+#card{position:absolute;right:16px;bottom:max(16px,env(safe-area-inset-bottom));width:min(380px,calc(100% - 32px));padding:16px 18px 18px;border-radius:18px;display:none}
+#card.on{display:block;animation:up .3s}
+@keyframes up{from{opacity:0;transform:translateY(12px)}}
+#card h2{margin:0 40px 6px 0;font-size:22px;line-height:1.2;color:var(--ac)}
+#card p{margin:0;font-size:15px}
+#x{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;background:none;color:var(--soft);font-size:24px;cursor:pointer;border-radius:50%}
+@media(max-width:600px){#card{left:16px;right:16px;width:auto}#head{padding:12px 14px}.arw{width:52px;height:52px;font-size:28px;top:auto;translate:none;bottom:max(16px,env(safe-area-inset-bottom))}#card{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 64px)}}
+/* scene motion */
+.fb{transform-box:fill-box}
+.road{animation:road .7s linear infinite}
+.bob{animation:bob .9s ease-in-out infinite}
+.flap{transform-origin:50% 100%;animation:flap .45s ease-in-out infinite alternate}
+.drift{animation:drift 10s ease-in-out infinite alternate}
+.sway{transform-origin:50% 100%;animation:sway 2.6s ease-in-out infinite alternate}
+.hop{animation:hop 1.4s ease-in-out infinite}
+.blink{animation:blink 2.4s steps(1) infinite}
+.blink2{animation:blink 2.4s steps(1) infinite reverse}
+.puff{transform-origin:center;animation:puff 2s ease-out infinite}
+.nod{transform-origin:0% 100%;animation:nod 3s ease-in-out infinite alternate}
+.ear{transform-origin:100% 50%;animation:ear 1.4s ease-in-out infinite alternate}
+.graze{transform-origin:100% 0%;animation:graze 2.2s ease-in-out infinite alternate}
+.rotor{transform-origin:center;animation:rotor .18s linear infinite alternate}
+.glow{animation:glow 1.6s ease-in-out infinite alternate}
+.cyc{animation:cyc 6s steps(1) infinite}
+.inch{animation:inch 4s ease-in-out infinite}
+.ear2{transform-origin:0% 50%;animation:ear 1.4s ease-in-out infinite alternate}
+.tail{transform-origin:50% 0%;animation:sway 1.2s ease-in-out infinite alternate}
+@keyframes road{to{stroke-dashoffset:-40}}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes flap{to{transform:scaleY(-.5)}}
+@keyframes drift{from{transform:translate(-50px,8px)}to{transform:translate(60px,-10px)}}
+@keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@keyframes hop{0%,60%,100%{transform:none}70%{transform:translateY(-7px)}}
+@keyframes blink{0%{opacity:1}50%{opacity:.15}}
+@keyframes puff{0%{opacity:.8;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(10px,-30px) scale(1.6)}}
+@keyframes nod{from{transform:rotate(-8deg)}to{transform:rotate(6deg)}}
+@keyframes ear{to{transform:scaleX(.6)}}
+@keyframes graze{from{transform:rotate(0)}to{transform:rotate(14deg)}}
+@keyframes rotor{to{transform:scaleX(.15)}}
+@keyframes glow{from{opacity:.35}to{opacity:1}}
+@keyframes cyc{0%{fill:#ff5a7a}33%{fill:#4ad1ff}66%{fill:#ffd23a}}
+@keyframes inch{50%{transform:translateY(-4px) scale(.97)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1 牛車：鄉間小路 -->
+<svg class="scene on" overflow="visible" role="img" aria-label="從牛車後上方看出去的鄉間小路與稻田">
+  <defs>
+    <symbol id="rice" viewBox="0 0 40 60" overflow="visible"><g fill="none" stroke="#5f9a35" stroke-width="2.5" stroke-linecap="round"><path d="M20 60Q19 35 6 14M20 60Q21 30 20 4M20 60Q22 35 34 14M20 60Q14 40 2 34M20 60Q27 40 38 34"/></g><g fill="#e8c24a"><ellipse cx="6" cy="14" rx="3" ry="6"/><ellipse cx="20" cy="5" rx="3" ry="6"/><ellipse cx="34" cy="14" rx="3" ry="6"/></g></symbol>
+  <symbol id="sp" overflow="visible"><path d="M-10 0L-22-4L-21 3Z" fill="#5a3a22"/><path d="M-12 2Q-10-9 4-9Q13-8 13 0Q11 8-1 8Q-10 8-12 2Z" fill="#c49a6c"/><ellipse cx="2" cy="4" rx="8" ry="3" fill="#e6d9c4"/><path d="M-10-2Q-2-9 8-5Q2 2-10 2Z" fill="#8a5a3b"/><path d="M-6-3L2-5M-6 0L4-2" stroke="#3a2a1e" stroke-width="1.2"/><path d="M-4-6L5-6" stroke="#f4efe6" stroke-width="1"/><circle cx="10" cy="-10" r="6.5" fill="#8a4a2a"/><ellipse cx="12" cy="-7" rx="4.5" ry="3.5" fill="#f4efe6"/><circle cx="13" cy="-7" r="1.4" fill="#1b1d22"/><path d="M12-3Q15-1 13 2Q10 0 11-3Z" fill="#1b1d22"/><path d="M16-10L20-8.5L16-7Z" fill="#2a2a2a"/><circle cx="13" cy="-11" r="1.1" fill="#1b1d22"/><path d="M-1 8L-2 12M4 8L4 12" stroke="#a07850" stroke-width="1.4"/></symbol>
+  </defs>
+  <rect x="-3000" y="-3000" width="6800" height="3200" fill="#bfe4f6"/>
+  <rect x="-3000" y="200" width="6800" height="3000" fill="#9ccf63"/>
+  <circle cx="660" cy="80" r="38" fill="#ffd96a"/>
+  <g fill="#fff" opacity=".9"><ellipse cx="520" cy="60" rx="56" ry="15"/><ellipse cx="552" cy="50" rx="34" ry="14"/><ellipse cx="90" cy="150" rx="46" ry="12"/></g>
+  <path d="M-600 200Q-200 150 100 184T420 172T700 162T1400 200Z" fill="#7fae7a"/>
+  <g stroke="#86bf52" stroke-width="3"><path d="M400 200L-900 900M400 200L-400 900M400 200L-60 900M400 200L160 900M400 200L640 900M400 200L860 900M400 200L1200 900M400 200L1700 900"/><path d="M-3000 222H3800M-3000 250H3800M-3000 296H3800M-3000 380H3800M-3000 540H3800"/></g>
+  <g><use href="#rice" x="40" y="230" width="18" height="27"/><use href="#rice" x="300" y="208" width="10" height="15"/><use href="#rice" x="500" y="212" width="12" height="18"/><use href="#rice" x="660" y="250" width="22" height="33"/><use href="#rice" x="700" y="380" width="50" height="75"/><use href="#rice" x="-10" y="300" width="34" height="51"/></g>
+  <polygon points="392,200 408,200 760,900 40,900" fill="#dcb47e"/>
+  <g stroke="#c99a5e" stroke-width="4" stroke-dasharray="10 30" class="road"><path d="M397 200L300 900M403 200L500 900"/></g>
+  <!-- 電線桿與麻雀 -->
+  <g stroke="#6b5a48" stroke-width="4"><path d="M470 215V190M520 240V175M600 286V150M740 362V105"/><path d="M462 192h16M510 178h20M588 154h24M724 110h32" stroke-width="3"/></g>
+  <path d="M470 191L520 176L600 151L740 106" stroke="#3d3530" stroke-width="1.5" fill="none"/>
+  <g><g class="hop"><use href="#sp" transform="translate(550 160) scale(.55)"/></g><g class="hop" style="animation-delay:.4s"><use href="#sp" transform="translate(567 155) scale(.55)"/></g><g class="hop" style="animation-delay:.8s"><use href="#sp" transform="translate(584 150) scale(.55)"/></g></g>
+  <!-- 稻草人 -->
+  <g class="sway fb"><path d="M230 300V240M206 256H254" stroke="#8c6a3e" stroke-width="4"/><path d="M216 252h28l-4 26h-20z" fill="#c4473a"/><circle cx="230" cy="238" r="9" fill="#ecd48e"/><ellipse cx="230" cy="231" rx="16" ry="4" fill="#d8b04e"/><path d="M222 231q8-14 16 0" fill="#d8b04e"/><path d="M206 256l-6 6M254 256l6 6" stroke="#e3c26a" stroke-width="3"/></g>
+  <!-- 稻米 -->
+  <g class="sway fb"><use href="#rice" x="70" y="360" width="40" height="60"/><use href="#rice" x="100" y="352" width="44" height="66"/><use href="#rice" x="132" y="364" width="38" height="57"/></g>
+  <!-- 白鷺鷥 -->
+  <g class="drift"><g transform="translate(310 100)">
+    <path d="M-16 2L-42 6M-16 4L-42 9" stroke="#2b2b2b" stroke-width="2.2" stroke-linecap="round"/><path d="M-42 6l-4-2M-42 9l-4 1" stroke="#c9b030" stroke-width="1.6"/>
+    <path d="M-6 2Q4 18 20 20Q14 10 10 2Z" fill="#dfe3e8"/>
+    <path d="M-20 0Q-16-8 4-7Q16-6 18-2Q14 6 0 6Q-14 6-20 0Z" fill="#fff"/>
+    <path d="M14-4Q24-6 20-14Q16-22 26-24" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="28" cy="-25" rx="6" ry="4.5" fill="#fff"/><path d="M32-27L48-23L32-22Z" fill="#e8b830"/><circle cx="29" cy="-26" r="1.3" fill="#1b1d22"/>
+    <path class="flap fb" d="M-12-4Q-6-36 22-44Q16-38 20-34Q12-32 15-27Q7-25 10-19Q3-17 5-11Q-2-9 0-4Z" fill="#fff" stroke="#d3d9e0" stroke-width="1"/>
+  </g></g>
+  <!-- 牛車（後視） --><g class="veh">
+  <g class="bob">
+    <path d="M388 324Q370 322 370 302Q376 314 391 317Z" fill="#efe3c8"/><path d="M412 324Q430 322 430 302Q424 314 409 317Z" fill="#efe3c8"/>
+    <ellipse cx="380" cy="330" rx="9" ry="4" fill="#7a4d31"/><ellipse cx="420" cy="330" rx="9" ry="4" fill="#7a4d31"/>
+    <ellipse cx="400" cy="326" rx="14" ry="9" fill="#7a4d31"/>
+    <ellipse cx="400" cy="338" rx="26" ry="10" fill="#9a6a46"/>
+    <path d="M376 360L374 378L378 392H388L387 378L390 360Z" fill="#6e4429"/><path d="M424 360L426 378L422 392H412L413 378L410 360Z" fill="#6e4429"/>
+    <rect x="377" y="390" width="12" height="5" rx="2" fill="#2a1d14"/><rect x="411" y="390" width="12" height="5" rx="2" fill="#2a1d14"/>
+    <path d="M370 352Q370 328 400 328Q430 328 430 352Q430 372 400 374Q370 372 370 352Z" fill="#8a5a3b"/>
+    <ellipse cx="381" cy="340" rx="6" ry="4" fill="#a0704c"/><ellipse cx="419" cy="340" rx="6" ry="4" fill="#a0704c"/>
+    <path d="M400 330V348" stroke="#6e4429" stroke-width="2"/>
+    <g class="tail fb"><path d="M400 346Q403 364 400 382" stroke="#5a3a22" stroke-width="3" fill="none"/><ellipse cx="400" cy="385" rx="3.5" ry="6" fill="#3a2a1e"/></g>
+    <path d="M368 418L384 374M432 418L416 374" stroke="#6b4423" stroke-width="5"/>
+    <ellipse cx="296" cy="444" rx="12" ry="46" fill="#5a3a22"/><ellipse cx="504" cy="444" rx="12" ry="46" fill="#5a3a22"/>
+    <ellipse cx="432" cy="404" rx="52" ry="22" fill="#e3c26a"/>
+    <rect x="305" y="408" width="190" height="62" rx="4" fill="#b07b47"/>
+    <path d="M305 428h190M305 448h190" stroke="#8c5b30" stroke-width="2"/>
+    <rect x="300" y="402" width="200" height="10" fill="#8c5b30"/>
+    <rect x="345" y="370" width="36" height="36" rx="8" fill="#3f7fb8"/>
+    <circle cx="363" cy="362" r="11" fill="#3a2a1e"/>
+    <path d="M335 362L363 338L391 362Z" fill="#e3c26a"/>
+  </g></g>
+</svg>
+
+<!-- 2 摩托車：塞車車陣 -->
+<svg class="scene" overflow="visible" role="img" aria-label="從摩托車後上方看出去的塞車街道">
+  <defs>
+    <symbol id="cr" overflow="visible"><rect x="-60" y="-60" width="120" height="50" rx="10"/><path d="M-44-60l8-26h72l8 26z" opacity=".85"/><rect x="-36" y="-82" width="72" height="20" rx="4" fill="#2a3550"/><rect x="-56" y="-50" width="20" height="9" rx="3" fill="#ff4a3a"/><rect x="36" y="-50" width="20" height="9" rx="3" fill="#ff4a3a"/><rect x="-14" y="-34" width="28" height="10" fill="#f2f2f2"/><rect x="-56" y="-12" width="20" height="14" rx="3" fill="#1b1d22"/><rect x="36" y="-12" width="20" height="14" rx="3" fill="#1b1d22"/></symbol>
+  <symbol id="pg" overflow="visible"><path d="M-14-1L-30-6L-30 5Z" fill="#8f96a3"/><path d="M-27-5V4" stroke="#3a3f47" stroke-width="3"/><path d="M-4 2Q2 14 12 16Q8 8 6 2Z" fill="#6f7683"/><ellipse cx="0" cy="0" rx="16" ry="6.5" fill="#a7aebb"/><path d="M8-6Q14-8 16-2Q14 2 8 2Z" fill="#5fa38a"/><path d="M9-1Q13 1 15-1" stroke="#8a5aa8" stroke-width="2" fill="none"/><circle cx="17" cy="-5" r="5" fill="#8f96a3"/><circle cx="19" cy="-6" r="1.2" fill="#e07a2a"/><path d="M21-5L25-4L21-3Z" fill="#3a3f47"/><path d="M-4 6L-7 9M0 6L-2 9" stroke="#d9534f" stroke-width="1.5"/><g class="flap fb"><path d="M-6-3Q0-26 16-30Q14-18 10-4Z" fill="#b8bfcb"/><path d="M-1-8L8-10M1-13L11-16" stroke="#3a3f47" stroke-width="2"/><path d="M12-27Q16-30 16-30Q15-22 13-16Z" fill="#4a505c"/></g></symbol>
+  </defs>
+  <rect x="-3000" y="-3000" width="6800" height="3200" fill="#f1d8b6"/>
+  <rect x="-3000" y="200" width="6800" height="3000" fill="#bdb4a6"/>
+  <g fill="#c9b49a"><rect x="352" y="150" width="20" height="50"/><rect x="376" y="130" width="22" height="70"/><rect x="402" y="160" width="20" height="40"/><rect x="426" y="140" width="22" height="60"/></g>
+  <polygon points="-400,-200 330,165 330,228 -400,520" fill="#d2bfa2"/>
+  <polygon points="1200,-200 470,165 470,228 1200,520" fill="#c4ab8a"/>
+  <g stroke="#a8916f" stroke-width="2" fill="none"><path d="M-400-100L330 173M-400 0L330 182M-400 100L330 191M-400 200L330 200M-400 300L330 209M1200-100L470 173M1200 0L470 182M1200 100L470 191M1200 200L470 200M1200 300L470 209"/><path d="M0 0V360M100 50V320M220 110V272M290 145V244M800 0V360M700 50V320M580 110V272M510 145V244" stroke-width="3"/></g>
+  <g><polygon points="100,262 220,215 220,236 100,290" fill="#d9452b"/><polygon points="700,262 580,215 580,236 700,290" fill="#2f7fbf"/></g>
+  <polygon points="392,200 408,200 760,900 40,900" fill="#4a4f58"/>
+  <g stroke="#f2f2f2" stroke-width="4" stroke-dasharray="16 24" class="road"><path d="M398 200L230 900M402 200L570 900"/></g>
+  <!-- 公車 -->
+  <g class="inch fb"><rect x="432" y="200" width="40" height="38" rx="4" fill="#2f9e6b"/><rect x="436" y="204" width="32" height="12" fill="#cfe6f5"/><rect x="434" y="226" width="7" height="4" fill="#ff4a3a"/><rect x="463" y="226" width="7" height="4" fill="#ff4a3a"/><rect x="436" y="236" width="8" height="5" fill="#1b1d22"/><rect x="460" y="236" width="8" height="5" fill="#1b1d22"/></g>
+  <use href="#cr" transform="translate(368 250) scale(.4)" fill="#c9cdd3"/>
+  <use href="#cr" transform="translate(330 310) scale(.7)" fill="#e0b43a"/>
+  <use href="#cr" transform="translate(475 300) scale(.65)" fill="#7a5aa8"/>
+  <use href="#cr" transform="translate(230 480) scale(1.3)" fill="#3f7fb8"/>
+  <use href="#cr" transform="translate(575 480) scale(1.3)" fill="#f2f2f2"/>
+  <!-- 紅綠燈 -->
+  <path d="M640 300V120" stroke="#3a3f47" stroke-width="6"/>
+  <rect x="626" y="90" width="28" height="62" rx="6" fill="#2a2e36"/>
+  <circle class="blink" cx="640" cy="104" r="8" fill="#ff4a3a"/><circle cx="640" cy="121" r="8" fill="#5a4a2a"/><circle class="blink2" cx="640" cy="138" r="8" fill="#3ad16b"/>
+  <!-- 小吃攤 -->
+  <g><rect x="80" y="300" width="64" height="40" rx="4" fill="#f2e4c4"/><path d="M74 300h76l-8-18H82z" fill="#d9452b"/><path d="M90 282l-4 18M106 282v18M122 282v18M138 282l4 18" stroke="#fff" stroke-width="5"/><rect x="92" y="306" width="40" height="10" fill="#c48a3a"/><circle cx="90" cy="344" r="5" fill="#3a3f47"/><circle cx="134" cy="344" r="5" fill="#3a3f47"/>
+    <g fill="#fff"><circle class="puff fb" cx="104" cy="290" r="7"/><circle class="puff fb" cx="118" cy="292" r="6" style="animation-delay:.7s"/><circle class="puff fb" cx="110" cy="288" r="5" style="animation-delay:1.3s"/></g></g>
+  <!-- 鴿子 -->
+  <g class="drift" style="animation-duration:7s"><use href="#pg" transform="translate(300 80)"/><use href="#pg" transform="translate(332 100) scale(.8)"/></g>
+  <!-- 摩托車（後視） --><g class="veh">
+  <g class="bob">
+    <rect x="389" y="428" width="22" height="64" rx="10" fill="#1b1d22"/>
+    <path d="M364 432h72l-10-22h-52z" fill="#d9452b"/>
+    <rect x="388" y="436" width="24" height="8" rx="3" fill="#ff4a3a"/>
+    <rect x="386" y="450" width="28" height="12" fill="#f2f2f2"/>
+    <path d="M378 384L340 406M422 384L460 406" stroke="#2f5e9e" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="334" cy="394" r="7" fill="#c9cdd3"/><circle cx="466" cy="394" r="7" fill="#c9cdd3"/>
+    <path d="M368 418L376 372Q400 360 424 372L432 418Z" fill="#2f5e9e"/>
+    <circle cx="400" cy="352" r="22" fill="#f2c23a"/><path d="M380 350h40" stroke="#1b1d22" stroke-width="5"/>
+  </g>
+  <g fill="#dcdcdc"><circle class="puff fb" cx="432" cy="482" r="8"/><circle class="puff fb" cx="438" cy="478" r="6" style="animation-delay:1s"/></g></g>
+</svg>
+
+<!-- 3 Safari：非洲草原 -->
+<svg class="scene" overflow="visible" role="img" aria-label="從越野車後上方看出去的非洲草原">
+  <defs><linearGradient id="sv" gradientUnits="userSpaceOnUse" x1="0" y1="-150" x2="0" y2="200"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#ffe2a0"/></linearGradient>
+  <symbol id="tuft" viewBox="0 0 20 14" overflow="visible"><path d="M10 14L4 2M10 14L10 0M10 14L16 3M10 14L1 7M10 14L19 8" stroke="#a37422" stroke-width="2" fill="none"/></symbol></defs>
+  <rect x="-3000" y="-3000" width="6800" height="3200" fill="url(#sv)"/>
+  <rect x="-3000" y="-3000" width="6800" height="2850" fill="#f08a3c"/>
+  <circle cx="420" cy="196" r="60" fill="#fff1b8" opacity=".9"/>
+  <rect x="-3000" y="200" width="6800" height="3000" fill="#d9a441"/>
+  <path d="M-600 200Q-200 182 100 192T500 188T1400 200Z" fill="#c4883a"/>
+  <g><use href="#tuft" x="60" y="260" width="20" height="14"/><use href="#tuft" x="520" y="230" width="14" height="10"/><use href="#tuft" x="200" y="330" width="30" height="21"/><use href="#tuft" x="600" y="420" width="40" height="28"/><use href="#tuft" x="30" y="430" width="44" height="31"/><use href="#tuft" x="740" y="270" width="24" height="17"/></g>
+  <polygon points="392,200 408,200 720,900 80,900" fill="#c48a3a"/>
+  <g stroke="#a87230" stroke-width="5" stroke-dasharray="10 30" class="road"><path d="M397 200L290 900M403 200L510 900"/></g>
+  <!-- 金合歡樹 -->
+  <g transform="translate(-40 70)"><path d="M142 230L150 168h8l2 62z" fill="#5a3f1e"/><path d="M152 176l-24-12M156 176l26-14" stroke="#5a3f1e" stroke-width="4"/>
+  <g class="sway fb" style="animation-duration:4s"><ellipse cx="150" cy="160" rx="82" ry="14" fill="#4f6b2a"/><ellipse cx="156" cy="150" rx="56" ry="12" fill="#5f7d33"/></g></g>
+  <!-- 長頸鹿 -->
+  <g transform="translate(240 199) scale(.66)">
+    <path d="M18 58L16 84L18 106H22V84L24 60Z" fill="#c98f3a"/><path d="M52 58L52 84L53 106H57V84L58 58Z" fill="#c98f3a"/>
+    <path d="M11 40Q4 50 5 64" stroke="#c98f3a" stroke-width="2" fill="none"/><ellipse cx="5" cy="66" rx="2.5" ry="5" fill="#3a2a1e"/>
+    <path d="M24 60L22 86L24 108H29V86L31 60Z" fill="#e9b052"/><path d="M44 60L44 86L45 108H50V86L52 60Z" fill="#e9b052"/>
+    <ellipse cx="26" cy="86" rx="3.5" ry="3" fill="#d9a040"/><ellipse cx="47" cy="86" rx="3.5" ry="3" fill="#d9a040"/>
+    <g fill="#3a2a1e"><rect x="17" y="104" width="6" height="4" rx="1"/><rect x="52" y="104" width="6" height="4" rx="1"/><rect x="23" y="106" width="7" height="4" rx="1"/><rect x="44" y="106" width="7" height="4" rx="1"/></g>
+    <path d="M10 48Q8 36 22 33L48 26Q62 22 66 34L64 56Q44 64 18 62Q8 58 10 48Z" fill="#f0c070"/>
+    <g fill="#a8572a"><path d="M16 40L26 37L28 46L18 50Z"/><path d="M30 36L40 33L42 42L31 45Z"/><path d="M44 31L54 28L56 38L45 40Z"/><path d="M58 30L63 34L62 44L57 42Z"/><path d="M14 52L24 50L26 58L16 59Z"/><path d="M28 49L40 46L41 56L29 59Z"/><path d="M44 44L56 42L57 52L45 55Z"/><path d="M59 47L63 47L62 54L58 55Z"/><path d="M24 64L30 63L29 70L24 71Z"/><path d="M45 63L51 62L50 69L45 70Z"/></g>
+    <g class="nod fb">
+      <path d="M48 30L76-28Q80-36 88-32L92-28L68 36Q58 40 48 30Z" fill="#f0c070"/>
+      <path d="M50 28L77-26" stroke="#a8572a" stroke-width="3" stroke-dasharray="3 2"/>
+      <g fill="#a8572a"><path d="M60 16L66 4L72 8L66 20Z"/><path d="M68 0L73-10L79-6L74 4Z"/><path d="M75-14L79-22L84-18L80-10Z"/><path d="M56 30L62 22L66 28L62 34Z"/></g>
+      <path d="M80-40Q88-44 96-36L106-26Q108-21 102-20L92-22Q82-26 80-34Z" fill="#f0c070"/>
+      <ellipse cx="102" cy="-23" rx="5" ry="3.5" fill="#d9a040"/><circle cx="104" cy="-24" r="1" fill="#3a2a1e"/>
+      <path d="M84-40L83-50M88-41L88-51" stroke="#e9b052" stroke-width="3"/><circle cx="83" cy="-51" r="2.3" fill="#3a2a1e"/><circle cx="88" cy="-52" r="2.3" fill="#3a2a1e"/>
+      <path d="M80-38L71-43L78-33Z" fill="#e9b052"/><circle cx="90" cy="-34" r="1.7" fill="#1b1d22"/>
+    </g>
+  </g>
+  <!-- 大象 -->
+  <g transform="translate(580 196) scale(.52)">
+    <path d="M54 70L56 100H70L70 72Z" fill="#6e6258"/><path d="M106 72L106 100H120L122 70Z" fill="#6e6258"/>
+    <path d="M138 46Q145 60 142 74" stroke="#6e6258" stroke-width="3" fill="none"/><ellipse cx="142" cy="77" rx="2.5" ry="5" fill="#3a332e"/>
+    <path d="M40 34Q60 10 100 14Q132 18 138 50Q140 72 128 78Q100 86 70 82Q48 80 42 66Z" fill="#8c7d70"/>
+    <path d="M60 78Q90 84 124 76" stroke="#766a5e" stroke-width="3" fill="none"/>
+    <path d="M44 64L46 100H62L64 74Z" fill="#8c7d70"/><path d="M112 72L114 100H130L132 66Z" fill="#8c7d70"/>
+    <g fill="#efe6d4"><ellipse cx="50" cy="99" rx="3" ry="2"/><ellipse cx="57" cy="99" rx="3" ry="2"/><ellipse cx="119" cy="99" rx="3" ry="2"/><ellipse cx="126" cy="99" rx="3" ry="2"/></g>
+    <path d="M18 38Q20 14 44 14Q60 16 60 40Q58 60 40 64Q26 64 22 54Z" fill="#8c7d70"/>
+    <path d="M20 46Q10 62 14 84Q15 92 8 96Q6 100 12 100Q22 94 22 84Q20 66 30 54Z" fill="#8c7d70"/>
+    <path d="M13 64h6M12 70h7M12 76h7M13 82h7M12 88h6" stroke="#6e6258" stroke-width="1.5"/>
+    <path d="M24 58Q16 70 6 70Q16 76 30 62Z" fill="#f2ead6"/>
+    <circle cx="30" cy="34" r="2.2" fill="#1b1d22"/><path d="M24 30Q30 26 36 30" stroke="#6e6258" stroke-width="1.5" fill="none"/>
+    <g class="ear2 fb"><path d="M40 18Q66 8 74 32Q78 58 60 72Q48 76 42 66Q36 48 40 18Z" fill="#7e7064" stroke="#6e6258" stroke-width="2"/><path d="M48 30Q58 34 62 48M46 44Q54 50 56 62" stroke="#6e6258" stroke-width="1.5" fill="none"/></g>
+  </g>
+  <!-- 斑馬 -->
+  <g transform="translate(640 328) scale(.5)">
+    <path d="M40 62L40 96H46L47 62Z" fill="#dcdcdc"/><path d="M98 62L98 96H104L105 62Z" fill="#dcdcdc"/>
+    <path d="M118 42Q125 54 122 70" stroke="#f4f4f4" stroke-width="3" fill="none"/><ellipse cx="122" cy="73" rx="2.5" ry="5" fill="#1b1d22"/>
+    <path d="M30 40Q40 22 80 24Q112 26 118 44Q120 62 108 66Q72 72 36 66Q26 58 30 40Z" fill="#f7f7f7"/>
+    <path d="M32 62L32 98H39L40 62Z" fill="#f7f7f7"/><path d="M106 60L106 98H113L114 58Z" fill="#f7f7f7"/>
+    <g stroke="#1b1d22" stroke-linecap="round" fill="none">
+      <path stroke-width="4.5" d="M42 30Q38 48 42 64M50 27Q46 46 50 67M58 25Q55 46 58 68M66 24Q64 46 66 69M74 24Q73 46 75 69M82 25Q82 46 84 68M90 26Q92 44 92 67M98 30Q110 38 116 54M96 40Q106 46 110 63M101 27Q113 31 118 42"/>
+      <path stroke-width="2.5" d="M32 70H40M32 77H40M32 84H40M32 91H40M40 70H47M40 78H47M40 86H47M106 68H114M106 75H113M106 82H113M106 89H113M98 70H105M98 78H104M98 86H104"/>
+    </g>
+    <g fill="#1b1d22"><rect x="31" y="96" width="9" height="4" rx="1"/><rect x="39" y="94" width="8" height="4" rx="1"/><rect x="97" y="94" width="8" height="4" rx="1"/><rect x="105" y="96" width="9" height="4" rx="1"/></g>
+    <g class="graze fb">
+      <path d="M38 30Q24 34 16 58L10 82L24 86Q32 62 46 48Z" fill="#f7f7f7"/>
+      <path d="M27 42L43 50M22 51L38 59M18 61L32 68M13 70L27 77" stroke="#1b1d22" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M41 27Q26 29 15 54" stroke="#1b1d22" stroke-width="4" stroke-dasharray="3 2" fill="none"/>
+      <path d="M8 78Q2 92 6 98Q12 102 18 98L26 84Z" fill="#f7f7f7"/>
+      <path d="M5 92Q4 100 10 100Q14 100 15 96Z" fill="#1b1d22"/>
+      <path d="M10 84L20 86M8 89L18 92" stroke="#1b1d22" stroke-width="1.8"/>
+      <path d="M22 80L31 73L27 85Z" fill="#f7f7f7" stroke="#1b1d22" stroke-width="1.5"/><circle cx="17" cy="86" r="1.6" fill="#1b1d22"/>
+    </g>
+  </g>
+  <!-- 越野車（後視） --><g class="veh">
+  <g class="bob">
+    <path d="M315 382V330H485V382" stroke="#3b3f2a" stroke-width="8" fill="none"/>
+    <!-- 乘客 1：站著指向長頸鹿 -->
+    <path d="M338 340L306 304" stroke="#3f7fb8" stroke-width="10" stroke-linecap="round"/><circle cx="304" cy="301" r="6" fill="#c98f62"/>
+    <path d="M331 382L335 336Q355 324 375 336L379 382Z" fill="#3f7fb8"/>
+    <path d="M372 342L382 370" stroke="#3f7fb8" stroke-width="10" stroke-linecap="round"/>
+    <rect x="350" y="318" width="10" height="10" fill="#c98f62"/>
+    <circle cx="355" cy="310" r="14" fill="#3a2a1e"/><circle cx="341" cy="312" r="3.5" fill="#c98f62"/><circle cx="369" cy="312" r="3.5" fill="#c98f62"/>
+    <ellipse cx="355" cy="300" rx="22" ry="5.5" fill="#d8c08a"/><rect x="344" y="287" width="22" height="13" rx="5" fill="#d8c08a"/><rect x="344" y="296" width="22" height="3" fill="#8c6a3e"/>
+    <!-- 乘客 2：舉望遠鏡看大象 -->
+    <path d="M425 382L429 336Q445 324 461 336L465 382Z" fill="#c9a86a"/>
+    <path d="M432 342L428 316M458 342L462 316" stroke="#c9a86a" stroke-width="10" stroke-linecap="round"/>
+    <rect x="440" y="318" width="10" height="10" fill="#a9724a"/>
+    <circle cx="445" cy="310" r="14" fill="#6b4a32"/>
+    <rect x="424" y="302" width="10" height="14" rx="3" fill="#2a2e36"/><rect x="456" y="302" width="10" height="14" rx="3" fill="#2a2e36"/>
+    <circle cx="428" cy="316" r="5.5" fill="#a9724a"/><circle cx="462" cy="316" r="5.5" fill="#a9724a"/>
+    <ellipse cx="445" cy="300" rx="22" ry="5.5" fill="#e8dcc0"/><rect x="434" y="287" width="22" height="13" rx="5" fill="#e8dcc0"/><rect x="434" y="296" width="22" height="3" fill="#3f7a4a"/>
+    <rect x="292" y="428" width="24" height="56" rx="8" fill="#2a2e1a"/><rect x="484" y="428" width="24" height="56" rx="8" fill="#2a2e1a"/>
+    <rect x="300" y="378" width="200" height="82" rx="10" fill="#6b7a3a"/>
+    <rect x="308" y="394" width="16" height="12" rx="2" fill="#ff5a3a"/><rect x="476" y="394" width="16" height="12" rx="2" fill="#ff5a3a"/>
+    <circle cx="400" cy="418" r="30" fill="#22251a"/><circle cx="400" cy="418" r="13" fill="#8a8a6a"/>
+    <rect x="294" y="454" width="212" height="12" rx="4" fill="#3b3f2a"/>
+  </g>
+  <g fill="#e0b870"><circle class="puff fb" cx="300" cy="486" r="12"/><circle class="puff fb" cx="500" cy="488" r="12" style="animation-delay:.9s"/></g></g>
+</svg>
+
+<!-- 4 Tesla：大城市 -->
+<svg class="scene" overflow="visible" role="img" aria-label="從電動車後上方看出去的高樓大道">
+  <defs><linearGradient id="ct" gradientUnits="userSpaceOnUse" x1="0" y1="-200" x2="0" y2="200"><stop offset="0" stop-color="#1d2a5a"/><stop offset=".7" stop-color="#5a5fa8"/><stop offset="1" stop-color="#f29a6b"/></linearGradient>
+  <pattern id="win" width="16" height="20" patternUnits="userSpaceOnUse"><rect x="4" y="5" width="8" height="10" fill="#ffd98a" opacity=".8"/></pattern></defs>
+  <rect x="-3000" y="-3000" width="6800" height="3200" fill="url(#ct)"/>
+  <rect x="-3000" y="-3000" width="6800" height="2800" fill="#1d2a5a"/>
+  <g fill="#fff"><circle cx="440" cy="30" r="1.8"/><circle cx="500" cy="70" r="1.4"/><circle cx="300" cy="8" r="1.6"/></g>
+  <rect x="-3000" y="200" width="6800" height="3000" fill="#2f3340"/>
+  <!-- 遠方天際線＋摩天大樓 -->
+  <g fill="#2b3566"><rect x="372" y="150" width="22" height="50"/><rect x="398" y="130" width="18" height="70"/><rect x="420" y="160" width="24" height="40"/><rect x="446" y="146" width="18" height="54"/></g>
+  <path d="M342 200V136l14-26 14 26v64z" fill="#24305e"/><rect x="342" y="136" width="28" height="64" fill="url(#win)"/>
+  <path d="M356 110V84" stroke="#24305e" stroke-width="3"/><circle class="blink" cx="356" cy="82" r="4" fill="#ff4a4a"/>
+  <polygon points="-400,-800 330,113 330,228 -400,520" fill="#1a2148"/><polygon points="-400,-800 330,113 330,228 -400,520" fill="url(#win)"/>
+  <polygon points="1200,-800 470,113 470,228 1200,520" fill="#161c40"/><polygon points="1200,-800 470,113 470,228 1200,520" fill="url(#win)" opacity=".8"/>
+  <g stroke="#10153a" stroke-width="4"><path d="M100 -175V320M220 -25V272M290 62V244M700 -175V320M580 -25V272M510 62V244"/></g>
+  <!-- 電子看板 -->
+  <polygon points="604,111 704,64 704,144 604,163" fill="#10153a"/>
+  <polygon class="cyc" points="608,114 700,71 700,139 608,158" fill="#ff5a7a"/>
+  <!-- 充電站 -->
+  <g><rect x="140" y="292" width="26" height="46" rx="5" fill="#eef0f3"/><rect x="145" y="298" width="16" height="10" rx="2" fill="#2a3550"/><circle class="glow" cx="153" cy="318" r="5" fill="#3ad16b"/><path d="M166 326q20 6 18 22" stroke="#1b1d22" stroke-width="3" fill="none"/></g>
+  <polygon points="392,200 408,200 760,900 40,900" fill="#22242c"/>
+  <g stroke="#f2f2f2" stroke-width="4" stroke-dasharray="20 20" class="road"><path d="M400 200V900"/></g>
+  <g stroke="#e0b43a" stroke-width="3"><path d="M393 200L60 900M407 200L740 900"/></g>
+  <!-- 直升機 -->
+  <g class="drift" style="animation-duration:12s"><g transform="translate(500 92)"><ellipse cx="0" cy="0" rx="18" ry="9" fill="#e04a3a"/><path d="M14-2h26M38-8v10" stroke="#e04a3a" stroke-width="4"/><path d="M-6 0h10" stroke="#cfe6f5" stroke-width="5"/><path d="M-10 12h20" stroke="#2a2e36" stroke-width="2"/><path d="M0-9v-5" stroke="#2a2e36" stroke-width="2"/><rect class="rotor fb" x="-30" y="-16" width="60" height="3" fill="#2a2e36"/><circle class="blink" cx="0" cy="10" r="2" fill="#ff4a4a"/></g></g>
+  <!-- 電動車（後視，無標誌） --><g class="veh"><g class="bob">
+    <rect x="276" y="420" width="42" height="74" rx="12" fill="#14161c"/><rect x="482" y="420" width="42" height="74" rx="12" fill="#14161c"/>
+    <path d="M284 468Q280 404 318 394L336 344Q400 318 464 344L482 394Q520 404 516 468Z" fill="#e9edf3"/>
+    <path d="M348 390L362 352Q400 336 438 352L452 390Z" fill="#2a3550"/>
+    <rect x="300" y="404" width="200" height="9" rx="4" fill="#ff4a4a"/>
+    <rect x="296" y="440" width="208" height="20" rx="8" fill="#c9cfd8"/>
+    <rect x="318" y="460" width="164" height="10" rx="4" fill="#2a2e36"/>
+  </g></g>
+</svg>
+
+  <header id="head" class="panel">
+    <div id="no">1 / 4</div>
+    <h1 id="name">牛車</h1>
+    <p id="tag"></p>
+    <p id="desc"></p>
+  </header>
+  <div id="labels"></div>
+  <button class="arw panel" id="prev" aria-label="上一台車">‹</button>
+  <button class="arw panel" id="next" aria-label="下一台車">›</button>
+  <section id="card" class="panel" aria-live="polite"><button id="x" aria-label="關閉">×</button><h2 id="ctitle"></h2><p id="cd"></p></section>
+</div>
+<script>
+{
+const cars=[
+ {n:'牛車',t:'慢遊鄉間小路',d:'老牛載你穿過稻田間的小路，每小時約 4 公里，田野風光慢慢看。',ac:'#4f8f2f',bg:'#9ccf63',p:[
+  {n:'白鷺鷥',x:310,y:72,d:'田野裡常見的白色鷺鳥，常跟在耕田的牛或農機後面，啄食被翻出來的小蟲和青蛙。'},
+  {n:'麻雀',x:566,y:138,d:'體型小、嘴短而粗的褐色小鳥，喜歡成群停在電線上，也常飛到田裡吃穀粒和昆蟲。'},
+  {n:'稻米',x:120,y:348,d:'台灣的水稻一年多半可收成兩期。秧苗從翠綠長到結穗，成熟時稻穗金黃飽滿、彎下了腰。'},
+  {n:'稻草人',x:230,y:222,d:'用竹竿和稻草紮成、穿上舊衣服的假人，站在田裡幫農夫嚇走來偷吃稻穀的鳥。'}]},
+ {n:'摩托車',t:'在車陣中東鑽西鑽',d:'尖峰時段汽車大排長龍，你靈巧地在車流間穿梭。記得戴好安全帽。',ac:'#d9452b',bg:'#4a4f58',p:[
+  {n:'紅綠燈',x:640,y:84,d:'紅燈停、綠燈行。在設有標誌的大路口，機車要左轉得先到「兩段式左轉待轉區」等候。'},
+  {n:'公車',x:452,y:194,d:'一輛公車可以載數十位乘客，比大家各開一台車更省道路空間。公車靠站時會突然減速，要保持距離。'},
+  {n:'鴿子',x:300,y:56,d:'城市裡最常見的鳥之一，喜歡在騎樓、廣場和電線上休息，聽到喇叭聲就成群飛起。'},
+  {n:'小吃攤',x:112,y:274,d:'路邊的蔥油餅、雞蛋糕、烤香腸香味四溢，是通勤族停下來買早餐和點心的好地方。'}]},
+ {n:'Safari 越野車',t:'開進非洲草原',d:'高底盤、大輪胎，越過沙土與草叢，近距離看野生動物。',ac:'#c26f12',bg:'#d9a441',p:[
+  {n:'長頸鹿',x:300,y:150,d:'世界上最高的陸地動物，成年公長頸鹿可高達約 5.5 公尺，用長舌頭捲食樹頂的葉子。'},
+  {n:'大象',x:610,y:190,d:'非洲象是現存最大的陸地動物。牠們會搧動大耳朵幫身體散熱，用長鼻子喝水、拿東西和打招呼。'},
+  {n:'斑馬',x:680,y:326,d:'每隻斑馬的黑白條紋都不一樣，就像人的指紋。牠們常成群吃草，也會跟著季節遷徙。'},
+  {n:'金合歡樹',x:126,y:206,d:'樹冠像一把扁平的傘，是非洲草原的招牌風景。枝上長滿尖刺，長頸鹿卻能靈巧地吃到葉子。'}]},
+ {n:'Tesla 特斯拉',t:'在大城市看高樓大廈',d:'安靜的純電動車，在高樓林立的大道上平穩巡航。',ac:'#3d6fe0',bg:'#2f3340',p:[
+  {n:'摩天大樓',x:356,y:74,d:'現代高樓多用鋼骨結構建造。樓頂閃爍的紅燈是航空警示燈，提醒飛機注意高度。'},
+  {n:'直升機',x:500,y:72,d:'可以垂直起降、停在半空中，常用於醫療救護、新聞空拍和城市觀光。'},
+  {n:'電子看板',x:662,y:62,d:'大型 LED 螢幕輪播廣告和新聞，讓夜晚的街道變得五彩繽紛。'},
+  {n:'充電站',x:153,y:284,d:'電動車開到充電站插上充電槍就能補充電力，快充站只要一段休息時間就能充到足夠上路的電量。'}]}
+];
+// 若頁面放在 Apps Script 以外的網站，把部署後的 /exec 網址貼在這裡
+const SCRIPT_URL='';
+const send=n=>{try{if(window.google&&google.script&&google.script.run){google.script.run.withFailureHandler(e=>console.warn(e)).logCar(n)}else if(SCRIPT_URL){fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',body:new URLSearchParams({car:String(n)})}).catch(e=>console.warn(e))}}catch(e){console.warn(e)}};
+const $=id=>document.getElementById(id);
+const stage=$('stage'),scenes=[...document.querySelectorAll('.scene')],L=$('labels'),card=$('card');
+let cur=0,s=1,ox=0,oy=0;
+const fit=()=>{const W=stage.clientWidth,H=stage.clientHeight;s=W/H<1?W/720:Math.min(W/800,H/500);const vw=W/s,vh=H/s,vx=400-vw/2,vy=250-vh/2;scenes.forEach(v=>v.setAttribute('viewBox',`${vx} ${vy} ${vw} ${vh}`));ox=-vx*s;oy=-vy*s;place()};
+const place=()=>[...L.children].forEach(b=>{const p=cars[cur].p[b.dataset.i];const hw=b.offsetWidth/2+6,W=stage.clientWidth;b.style.left=Math.min(W-hw,Math.max(hw,ox+p.x*s))+'px';b.style.top=(oy+p.y*s)+'px'});
+const close=()=>{card.classList.remove('on');[...L.children].forEach(b=>b.classList.remove('act'))};
+const show=i=>{cur=(i+cars.length)%cars.length;if(typeof vehs!=='undefined'){vx=0;vv=0;vehs.forEach(v=>v.removeAttribute('transform'))}const c=cars[cur];
+  scenes.forEach((v,k)=>v.classList.toggle('on',k===cur));
+  document.documentElement.style.setProperty('--ac',c.ac);document.body.style.background=c.bg;
+  $('no').textContent=`${cur+1} / ${cars.length}`+(matchMedia('(pointer:fine)').matches?'　· 方向鍵 ← → 控制車輛':'');$('name').textContent=c.n;$('tag').textContent=c.t;$('desc').textContent=c.d;
+  L.innerHTML=c.p.map((p,k)=>`<button class="lbl" data-i="${k}" style="animation-delay:${.2+k*.1}s">${p.n}</button>`).join('');
+  close();place()};
+L.addEventListener('click',e=>{const b=e.target.closest('.lbl');if(!b)return;const p=cars[cur].p[b.dataset.i];
+  if(b.classList.contains('act')){close();return}
+  [...L.children].forEach(x=>x.classList.toggle('act',x===b));$('ctitle').textContent=p.n;$('cd').textContent=p.d;card.classList.remove('on');void card.offsetWidth;card.classList.add('on')});
+$('x').addEventListener('click',close);
+const pick=i=>{show(i);send(cur+1)};
+$('prev').addEventListener('click',()=>pick(cur-1));
+$('next').addEventListener('click',()=>pick(cur+1));
+// 方向鍵控制車輛左右移動
+const vehs=[...document.querySelectorAll('.veh')],keys={};let vx=0,vv=0;
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();keys[e.key]=1}else if(e.key==='Escape')close()});
+document.addEventListener('keyup',e=>{delete keys[e.key]});
+addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
+let last=performance.now();
+const loop=t=>{const dt=Math.min(.05,(t-last)/1000);last=t;
+  const dir=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0);
+  vv+=(dir*260-vv)*Math.min(1,dt*8);vx=Math.max(-125,Math.min(125,vx+vv*dt));if(Math.abs(vx)===125)vv*=.5;
+  vehs[cur].setAttribute('transform',`translate(${vx.toFixed(1)} 0) rotate(${(vv/90).toFixed(2)} 400 460)`);
+  requestAnimationFrame(loop)};
+requestAnimationFrame(loop);
+let sx=null;stage.addEventListener('pointerdown',e=>{sx=e.clientX});
+stage.addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>60&&e.pointerType!=='mouse')pick(cur+(dx<0?1:-1))});
+const ro=new ResizeObserver(fit);ro.observe(stage);
+show(0);fit();
+}
+</script>
+</body>
+</html>
