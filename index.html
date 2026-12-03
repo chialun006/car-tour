@@ -354,7 +354,7 @@ const cars=[
   {n:'充電站',x:153,y:284,d:'電動車開到充電站插上充電槍就能補充電力，快充站只要一段休息時間就能充到足夠上路的電量。'}]}
 ];
 // 若頁面放在 Apps Script 以外的網站，把部署後的 /exec 網址貼在這裡
-const SCRIPT_URL='';
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbwbgKoBfsgMa8O1pDILx1vLQJCU8XDxVDDGI9l7Npf-s9AmHNo10ZQIyxfoOmIaQiKBoA/exec';
 const send=n=>{try{if(window.google&&google.script&&google.script.run){google.script.run.withFailureHandler(e=>console.warn(e)).logCar(n)}else if(SCRIPT_URL){fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',body:new URLSearchParams({car:String(n)})}).catch(e=>console.warn(e))}}catch(e){console.warn(e)}};
 const $=id=>document.getElementById(id);
 const stage=$('stage'),scenes=[...document.querySelectorAll('.scene')],L=$('labels'),card=$('card');
